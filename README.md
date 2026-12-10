@@ -1,5 +1,3 @@
-<p align="center"><img src="docs/cover.png" alt="华为 MatePad Pro 变身 Linux 扩展屏" width="100%"></p>
-
 # 华为 MatePad Pro 平板作为 Linux 电脑的扩展屏
 
 **PadScreen（平板副屏）**：在 Linux 电脑上实现华为"多屏协同"的扩展屏功能。
