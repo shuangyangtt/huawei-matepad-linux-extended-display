@@ -5,7 +5,7 @@ from gi.repository import Gio, GLib
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 P = ('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig', 'org.gnome.Mutter.DisplayConfig')
 serial, monitors, logical, props = bus.call_sync(*P, 'GetCurrentState', None, None, 0, -1, None).unpack()
-PAD, SCALE = 'HDMI-1', float(sys.argv[2]) if len(sys.argv) > 2 else 1.5
+PAD, SCALE = os.environ.get('PAD_CONNECTOR', 'HDMI-1'), float(sys.argv[2]) if len(sys.argv) > 2 else 1.5
 
 def cur_mode(conn):
     for (c, *_), modes, _p in monitors:

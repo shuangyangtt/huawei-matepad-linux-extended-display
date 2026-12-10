@@ -1,35 +1,77 @@
-# 平板副屏
+# 平板副屏 PadScreen
 
-把 USB 连接的华为 MatePad Pro 13.2 变成 Fedora/GNOME（Wayland）笔记本的**扩展屏**，替代只支持 Windows 的华为多屏协同。
+把 USB 连接的安卓平板变成 Linux 笔记本的**真·扩展屏**（不是镜像），平板上可以直接用手指和手写笔操作。
+相当于华为"多屏协同 → 扩展屏"的 Linux 版（华为官方只支持 Windows）。
 
-## 用法
-- 菜单点「平板副屏」或运行 `padscreen`：开启，再点一次关闭
-- 平板屏默认在笔记本屏**左边**（`PAD_SIDE=right padscreen` 放右边），缩放 1.5
-- 用过之后要接真 HDMI 显示器：插好线再运行 `padscreen --hdmi`（或重启）
-- `PADSCREEN_VIRTUAL=1 padscreen`：改用 GNOME 虚拟屏，不动 HDMI 口，但只有约 30 帧
+- 约 60 帧/秒，H.265 硬件编解码，走 USB，不需要 WiFi
+- 手指 = 触摸（多指、滑动、缩放），手写笔 = 鼠标（悬停移动光标，笔尖 = 左键）
+- 一键开关；USB 拔插、程序出错都会自动恢复
+
+开发过程、走过的弯路和每个版本的改动见 **[DEVLOG.md](DEVLOG.md)**。
+旧版本源码：见 [Releases](../../releases) 和 git 标签 `v1.0`、`v1.1`、`v1.2`。
+
+## 适用环境
+
+| | 要求 |
+|---|---|
+| 桌面 | GNOME（Wayland），用到了 Mutter 专有的 D-Bus 接口 |
+| 显卡 | 支持 VA-API **H.265 编码**（在 AMD Radeon 880M 上验证过）。Fedora 需要 RPM Fusion 的 `mesa-va-drivers-freeworld` |
+| 接口 | 一个**空闲的 HDMI 口**（用来做"幽灵显示器"，不需要真的插线） |
+| 平板 | 安卓 8+，打开 USB 调试。在华为 MatePad Pro 13.2（2880×1920）上验证过 |
+
+其他分辨率的平板：改 `host/make_edid.py` 和 `PAD_W` / `PAD_H`；或者用 `PADSCREEN_VIRTUAL=1`（不需要 HDMI 口，但只有约 30 帧）。
+
+## 安装
+
+从 [Releases](../../releases) 下载：
+
+```bash
+# Fedora
+sudo dnf install ./padscreen-1.2-1.*.noarch.rpm
+# Debian / Ubuntu
+sudo apt install ./padscreen_1.2_all.deb
+```
+
+平板上的接收端 App 不用单独装：第一次开启时会通过 USB 自动安装（在平板上点"允许"）。
+也可以手动装 `padscreen-1.2.apk`。
+
+## 使用
+
+1. 平板用 USB 连电脑，打开 USB 调试，允许这台电脑
+2. 应用菜单点 **平板副屏**（或终端运行 `padscreen`）：开启；再点一次：关闭
+3. 平板屏默认在笔记本屏**左边**；`PAD_SIDE=right padscreen` 放右边
+
+| 命令 / 变量 | 作用 |
+|---|---|
+| `padscreen` | 开 / 关 |
+| `padscreen --hdmi` | 用过副屏后要接真 HDMI 显示器：先插线再运行（或重启） |
+| `PAD_SIDE=right` | 平板放右边 |
+| `PADSCREEN_VIRTUAL=1` | 用 GNOME 虚拟屏，不动 HDMI 口（约 30 帧） |
+| `PADSCREEN_CONNECTOR=card1-HDMI-A-1` | 指定用哪个 HDMI 口 |
+| 日志 | `$XDG_RUNTIME_DIR/padscreen.log` |
 
 ## 原理
-1. **幽灵显示器**（`host/ghost.sh`，需 sudo）：用 `drm.edid_firmware` 运行时参数加载自制 EDID（2880×1920，90Hz），强制 HDMI-A-1 为已连接，再补发带 `HOTPLUG=1` 的 uevent 让 GNOME 识别。内核锁定模式下 debugfs 不可写，所以没走 `edid_override`。
-2. `host/layout.py` 通过 Mutter DisplayConfig 把它排到笔记本屏旁边（临时配置）。
-3. `host/padscreen.py`：Mutter ScreenCast 录这块屏（DMA-BUF 零拷贝）→ `vapostproc` → `vah265enc`（AMD 硬件 H.265，每帧约 8ms）→ 长度前缀帧 → `adb reverse tcp:27183`。
-4. 平板 App（`app/`）：连接 127.0.0.1:27183，用 MediaCodec 硬解 H.265，全屏显示（解码约 13ms）。
 
-## 踩过的坑
-- GNOME 虚拟屏（RecordVirtual）最多约 30 帧，跟分辨率、编码都无关，所以改用幽灵屏
-- 录屏限速等于刷新率，60Hz 屏会被抖动卡掉帧，所以 EDID 用 90Hz
-- 海思解码器不认 `KEY_LOW_LATENCY`，加上会配置失败
-- H.264 在这块 AMD 显卡上每帧约 20ms，赶不上 60 帧；H.265 每帧约 8ms
-- amdgpu 被强制连接过后交回 detect 仍报"已连接"，所以关闭时保持强制断开
+```
+GNOME ──幽灵 HDMI 屏 90Hz──▶ Mutter ScreenCast（DMA-BUF 零拷贝）
+      ──▶ vapostproc ──▶ vah265enc（约 8ms/帧）──▶ TCP 127.0.0.1:27183
+      ──adb reverse（USB）──▶ 平板 App：MediaCodec 硬解（约 13ms）全屏显示
+平板触摸 ──同一条连接反向──▶ Mutter RemoteDesktop（NotifyTouch* / NotifyPointer*）
+```
 
-## 触摸
-- 手指 → 电脑触摸（多指、滑动、缩放），走 Mutter RemoteDesktop 的 NotifyTouch*
-- 手写笔 → 鼠标：悬停移动光标，笔尖 = 左键
-- 平板 → 电脑：同一条 TCP 连接反向发 10 字节消息 `type(1) slot(1) x(f32) y(f32)`
+1. **幽灵显示器**（`host/ghost.sh`，需要 root，安装后由 pkexec 调用）：运行时设置 `drm.edid_firmware` 加载自制 EDID（`host/make_edid.py`，2880×1920，90Hz），强制 HDMI 口为"已连接"，再补发热插拔事件（udev 规则把 `SYNTH_ARG_HOTPLUG` 转成 GNOME 认的 `HOTPLUG`）
+2. `host/layout.py`：通过 Mutter DisplayConfig 把它排到笔记本屏旁边（临时配置，不改 monitors.xml）
+3. `host/padscreen.py`：录屏、编码、发送；接收触摸并注入
+4. `host/padscreen-launcher.sh`（安装为 `/usr/bin/padscreen`）：开关 + 看守进程（出错自动重启、退出时关掉幽灵屏）
+5. `app/`：平板接收端（Kotlin）
 
-## 稳定性
-- 看守进程（`padscreen` 启动的后台 shell）：程序退出自动重启，连续 5 次 30 秒内挂掉才放弃；退出时一定关掉幽灵屏
-- 每 3 秒检查 adb：USB 拔插后自动重建 `adb reverse` 并打开平板 App
-- 发送队列积压超过 3 帧就清空、强制关键帧，延迟不会越积越大
-- 断线时自动松开还按着的手指/笔
-- GNOME 关闭录屏会话（显示器被拔/重排）时退出，交给看守进程重启
-- 日志：`$XDG_RUNTIME_DIR/padscreen.log`
+## 从源码构建
+
+```bash
+./install.sh                 # 开发用：装到 ~/.local（需要 sudo 免密，用来开关幽灵屏）
+packaging/build.sh           # 打包：dist/ 下产出 APK、RPM、DEB（需要 Android SDK、rpmbuild）
+```
+
+## 许可证
+
+GPL-3.0-or-later

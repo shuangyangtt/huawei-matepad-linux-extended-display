@@ -1,0 +1,2 @@
+# 平板副屏：把 padscreen-ghost 手动补发的热插拔事件（SYNTH_ARG_HOTPLUG=1）转成 GNOME/Mutter 认的 HOTPLUG=1
+ACTION=="change", SUBSYSTEM=="drm", ENV{SYNTH_ARG_HOTPLUG}=="1", ENV{HOTPLUG}="1"

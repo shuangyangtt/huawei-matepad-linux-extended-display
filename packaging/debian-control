@@ -1,0 +1,15 @@
+Package: padscreen
+Version: @VERSION@
+Section: utils
+Priority: optional
+Architecture: all
+Installed-Size: @SIZE@
+Depends: python3, python3-gi, gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-bad, gstreamer1.0-pipewire, adb | android-tools-adb, libnotify-bin, pkexec | policykit-1, gnome-shell
+Recommends: mesa-va-drivers
+Maintainer: Shuang Yang <shuangyangtt@users.noreply.github.com>
+Homepage: https://github.com/shuangyangtt/pad-screen
+Description: Use a USB-connected Android tablet as an extended GNOME monitor
+ PadScreen turns a USB-connected Android tablet into a real extended monitor
+ for GNOME on Wayland: a ghost HDMI monitor (runtime EDID, 90 Hz) is recorded
+ with Mutter ScreenCast, encoded with VA-API H.265 and streamed over adb to the
+ tablet app. Touch and stylus input go back through Mutter RemoteDesktop.
