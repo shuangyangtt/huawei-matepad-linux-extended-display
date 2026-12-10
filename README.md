@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/cover.png" alt="华为 MatePad Pro 变身 Linux 扩展屏" width="100%"></p>
+
 # 华为 MatePad Pro 平板作为 Linux 电脑的扩展屏
 
 **PadScreen（平板副屏）**：在 Linux 电脑上实现华为"多屏协同"的扩展屏功能。
@@ -20,7 +22,7 @@
 - 一键开关；USB 拔插、程序出错都会自动恢复
 
 开发过程、走过的弯路和每个版本的改动见 **[DEVLOG.md](DEVLOG.md)**。
-旧版本源码：见 [Releases](../../releases) 和 git 标签 `v1.0` – `v1.4`。
+旧版本源码：见 [Releases](../../releases) 和 git 标签 `v1.0` – `v1.5`。
 
 ## 适用环境
 
@@ -39,13 +41,13 @@
 
 ```bash
 # Fedora
-sudo dnf install ./padscreen-1.4-1.*.noarch.rpm
+sudo dnf install ./padscreen-1.5-1.*.noarch.rpm
 # Debian / Ubuntu
-sudo apt install ./padscreen_1.4_all.deb
+sudo apt install ./padscreen_1.5_all.deb
 ```
 
 平板上的接收端 App 不用单独装：第一次开启时会通过 USB 自动安装（在平板上点"允许"）。
-也可以手动装 `padscreen-1.4.apk`。
+也可以手动装 `padscreen-1.5.apk`。
 
 ## 使用
 
