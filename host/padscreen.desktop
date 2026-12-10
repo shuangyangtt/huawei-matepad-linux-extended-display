@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=平板副屏
+Comment=把 USB 连接的平板变成第二块屏幕（再点一次关闭）
+Exec=padscreen
+Icon=video-display
+Terminal=false
+Type=Application
+Categories=Utility;
