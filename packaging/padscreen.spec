@@ -4,7 +4,7 @@ Release:        1%{?dist}
 Summary:        Use a USB-connected Android tablet as an extended monitor on GNOME (Wayland)
 Summary(zh_CN): 把 USB 连接的安卓平板变成 GNOME（Wayland）的扩展屏
 License:        GPL-3.0-or-later
-URL:            https://github.com/shuangyangtt/pad-screen
+URL:            https://github.com/shuangyangtt/huawei-matepad-linux-extended-display
 Source0:        padscreen-root-%{version}.tar.gz
 BuildArch:      noarch
 

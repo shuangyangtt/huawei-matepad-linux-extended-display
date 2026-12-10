@@ -7,7 +7,7 @@ Installed-Size: @SIZE@
 Depends: python3, python3-gi, gir1.2-gstreamer-1.0, gir1.2-gst-plugins-base-1.0, gstreamer1.0-plugins-base, gstreamer1.0-plugins-bad, gstreamer1.0-pipewire, adb | android-tools-adb, libnotify-bin, pkexec | policykit-1, gnome-shell
 Recommends: mesa-va-drivers
 Maintainer: Shuang Yang <shuangyangtt@users.noreply.github.com>
-Homepage: https://github.com/shuangyangtt/pad-screen
+Homepage: https://github.com/shuangyangtt/huawei-matepad-linux-extended-display
 Description: Use a USB-connected Android tablet as an extended GNOME monitor
  PadScreen turns a USB-connected Android tablet into a real extended monitor
  for GNOME on Wayland: a ghost HDMI monitor (runtime EDID, 90 Hz) is recorded
