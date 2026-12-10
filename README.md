@@ -20,7 +20,7 @@
 - 一键开关；USB 拔插、程序出错都会自动恢复
 
 开发过程、走过的弯路和每个版本的改动见 **[DEVLOG.md](DEVLOG.md)**。
-旧版本源码：见 [Releases](../../releases) 和 git 标签 `v1.0`、`v1.1`、`v1.2`。
+旧版本源码：见 [Releases](../../releases) 和 git 标签 `v1.0` – `v1.3`。
 
 ## 适用环境
 
@@ -39,13 +39,13 @@
 
 ```bash
 # Fedora
-sudo dnf install ./padscreen-1.2-1.*.noarch.rpm
+sudo dnf install ./padscreen-1.3-1.*.noarch.rpm
 # Debian / Ubuntu
-sudo apt install ./padscreen_1.2_all.deb
+sudo apt install ./padscreen_1.3_all.deb
 ```
 
 平板上的接收端 App 不用单独装：第一次开启时会通过 USB 自动安装（在平板上点"允许"）。
-也可以手动装 `padscreen-1.2.apk`。
+也可以手动装 `padscreen-1.3.apk`。
 
 ## 使用
 
@@ -59,6 +59,7 @@ sudo apt install ./padscreen_1.2_all.deb
 | `padscreen` | 开 / 关 |
 | `padscreen --hdmi` | 用过副屏后要接真 HDMI 显示器：先插线再运行（或重启） |
 | `PAD_SIDE=right` | 平板放右边 |
+| `PAD_SCALE=1.5` | 平板缩放（默认跟主屏一样，避免 WPS 等 X11 程序全屏显示不全） |
 | `PADSCREEN_VIRTUAL=1` | 用 GNOME 虚拟屏，不动 HDMI 口（约 30 帧） |
 | `PADSCREEN_CONNECTOR=card1-HDMI-A-1` | 指定用哪个 HDMI 口 |
 | 日志 | `$XDG_RUNTIME_DIR/padscreen.log` |
@@ -117,6 +118,12 @@ GNOME ──幽灵 HDMI 屏 90Hz──▶ Mutter ScreenCast（DMA-BUF 零拷贝�
 | 60Hz 屏只有约 44 帧：GNOME 录屏限速等于刷新率，时间稍有抖动就丢帧 | EDID 改成 **90Hz**，60 帧内容有余量（实测链路上限约 65 帧） |
 | 关闭后 amdgpu 仍报"已连接"，留下一块幽灵屏 | 关闭时保持强制断开；要接真显示器时运行 `padscreen --hdmi` |
 | 华为海思解码器不认 `KEY_LOW_LATENCY`，配置直接失败 | 只在解码器明确支持时才开 |
+
+### 使用中发现的问题
+
+| 问题 | 解决 |
+|---|---|
+| WPS 放映到平板只显示一部分，鼠标移过去才正常：WPS 走 XWayland，只认一个缩放比例，两块屏不一样就会算错 | 平板缩放默认跟主屏一样（v1.3） |
 
 ### 最终采用的方式
 

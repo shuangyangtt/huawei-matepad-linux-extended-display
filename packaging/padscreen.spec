@@ -52,6 +52,8 @@ udevadm control --reload >/dev/null 2>&1 || :
 %doc /usr/share/doc/padscreen
 
 %changelog
+* Thu Dec 10 2026 Shuang Yang - 1.3-1
+- Tablet scale follows the primary screen, fixing partial fullscreen in XWayland apps such as WPS
 * Thu Dec 10 2026 Shuang Yang - 1.2-1
 - Packaged as RPM/DEB: pkexec + polkit for the ghost monitor, auto-detect free HDMI port, bundled tablet APK
 * Thu Dec 10 2026 Shuang Yang - 1.1-1

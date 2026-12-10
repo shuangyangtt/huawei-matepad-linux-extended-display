@@ -5,7 +5,11 @@ from gi.repository import Gio, GLib
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)
 P = ('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig', 'org.gnome.Mutter.DisplayConfig')
 serial, monitors, logical, props = bus.call_sync(*P, 'GetCurrentState', None, None, 0, -1, None).unpack()
-PAD, SCALE = os.environ.get('PAD_CONNECTOR', 'HDMI-1'), float(sys.argv[2]) if len(sys.argv) > 2 else 1.5
+PAD = os.environ.get('PAD_CONNECTOR', 'HDMI-1')
+# 缩放默认跟主屏一样：XWayland 程序（如 WPS）只认一个缩放比例，两块屏不一样时
+# 在副屏上全屏会按主屏比例算尺寸、只显示一部分。PAD_SCALE 或第二个参数可以强制指定。
+_forced = sys.argv[2] if len(sys.argv) > 2 else os.environ.get('PAD_SCALE')
+SCALE = float(_forced) if _forced else None
 
 def cur_mode(conn):
     for (c, *_), modes, _p in monitors:
@@ -32,7 +36,8 @@ if sys.argv[1] == 'on':
     modes = next(ms for (c, *_), ms, _p in monitors if c == PAD)
     m = max((x for x in modes if (x[1], x[2]) == (2880, 1920)), key=lambda x: x[3])
     mid, scales = m[0], m[5]
-    scale = min(scales, key=lambda s: abs(s - SCALE))
+    want = SCALE if SCALE else next((l[2] for l in lm if l[4]), lm[0][2] if lm else 1.5)
+    scale = min(scales, key=lambda s: abs(s - want))
     if os.environ.get('PAD_SIDE') == 'right':
         lm.append((x_right, 0, scale, 0, False, [(PAD, mid, {})]))
     else:  # 左边：平板占 x=0，其余屏整体右移平板的逻辑宽度
