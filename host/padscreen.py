@@ -8,6 +8,24 @@ from gi.repository import Gio, GLib, Gst, GstVideo
 
 PORT = 27183
 W, H, FPS = int(os.environ.get('PAD_W', 2880)), int(os.environ.get('PAD_H', 1920)), int(os.environ.get('PAD_FPS', 60))
+
+def monitor_mode(name):
+    """录真实（幽灵）屏时，分辨率和刷新率以 GNOME 当前模式为准（高刷模式是 2400x1600@144）"""
+    from gi.repository import Gio as _Gio
+    b = _Gio.bus_get_sync(_Gio.BusType.SESSION)
+    _s, monitors, *_ = b.call_sync('org.gnome.Mutter.DisplayConfig', '/org/gnome/Mutter/DisplayConfig',
+                                   'org.gnome.Mutter.DisplayConfig', 'GetCurrentState', None, None, 0, -1, None).unpack()
+    for (c, *_), modes, _p in monitors:
+        if c == name:
+            for m in modes:
+                if m[6].get('is-current'):
+                    return m[1], m[2], round(m[3])
+    return None
+
+if '--monitor' in sys.argv:
+    _mm = monitor_mode(sys.argv[sys.argv.index('--monitor') + 1])
+    if _mm:
+        W, H, FPS = _mm
 BITRATE = int(os.environ.get('PAD_KBPS', 20000))
 # 用显卡做 BGRx→NV12 转换；CPU 版 videoconvert 在这个分辨率只能跑 ~40 帧
 CONVERT = ('videoconvert n-threads=8 ! video/x-raw,format=NV12' if os.environ.get('PAD_CPU')

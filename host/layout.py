@@ -32,9 +32,13 @@ x0 = min((l[0] for l in lm), default=0)
 lm = [(x - x0, y, *rest) for x, y, *rest in lm]
 x_right -= x0
 if sys.argv[1] == 'on':
-    # 幽灵屏取刷新率最高的模式
     modes = next(ms for (c, *_), ms, _p in monitors if c == PAD)
-    m = max((x for x in modes if (x[1], x[2]) == (2880, 1920)), key=lambda x: x[3])
+    hz = float(os.environ.get('PAD_HZ') or 0)
+    if hz:   # 高刷模式：刷新率最接近要求的，其中分辨率最大的
+        m = min(modes, key=lambda x: (abs(x[3] - hz), -x[1] * x[2]))
+    else:    # 默认：最大分辨率里刷新率最高的
+        big = max(x[1] * x[2] for x in modes)
+        m = max((x for x in modes if x[1] * x[2] == big), key=lambda x: x[3])
     mid, scales = m[0], m[5]
     want = SCALE if SCALE else next((l[2] for l in lm if l[4]), lm[0][2] if lm else 1.5)
     scale = min(scales, key=lambda s: abs(s - want))

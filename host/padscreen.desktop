@@ -6,3 +6,8 @@ Icon=padscreen
 Terminal=false
 Type=Application
 Categories=Utility;
+Actions=HighRefresh;
+
+[Desktop Action HighRefresh]
+Name=高刷模式（2400×1600，平板约 120Hz，文字略虚）
+Exec=env PAD_HZ=144 padscreen

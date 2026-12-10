@@ -52,6 +52,8 @@ udevadm control --reload >/dev/null 2>&1 || :
 %doc /usr/share/doc/padscreen
 
 %changelog
+* Thu Dec 10 2026 Shuang Yang - 1.4-1
+- High-refresh mode (PAD_HZ=144): 2400x1600 ghost monitor at 144 Hz; tablet decoder at full speed (~10 ms)
 * Thu Dec 10 2026 Shuang Yang - 1.3-1
 - Tablet scale follows the primary screen, fixing partial fullscreen in XWayland apps such as WPS
 * Thu Dec 10 2026 Shuang Yang - 1.2-1

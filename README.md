@@ -15,12 +15,12 @@
 
 ## 效果
 
-- 约 60 帧/秒，H.265 硬件编解码，走 USB，不需要 WiFi
+- 约 60–90 帧/秒；**高刷模式约 120 帧/秒**。H.265 硬件编解码，走 USB，不需要 WiFi
 - 手指 = 触摸（多指、滑动、缩放），手写笔 = 鼠标（悬停移动光标，笔尖 = 左键）
 - 一键开关；USB 拔插、程序出错都会自动恢复
 
 开发过程、走过的弯路和每个版本的改动见 **[DEVLOG.md](DEVLOG.md)**。
-旧版本源码：见 [Releases](../../releases) 和 git 标签 `v1.0` – `v1.3`。
+旧版本源码：见 [Releases](../../releases) 和 git 标签 `v1.0` – `v1.4`。
 
 ## 适用环境
 
@@ -39,13 +39,13 @@
 
 ```bash
 # Fedora
-sudo dnf install ./padscreen-1.3-1.*.noarch.rpm
+sudo dnf install ./padscreen-1.4-1.*.noarch.rpm
 # Debian / Ubuntu
-sudo apt install ./padscreen_1.3_all.deb
+sudo apt install ./padscreen_1.4_all.deb
 ```
 
 平板上的接收端 App 不用单独装：第一次开启时会通过 USB 自动安装（在平板上点"允许"）。
-也可以手动装 `padscreen-1.3.apk`。
+也可以手动装 `padscreen-1.4.apk`。
 
 ## 使用
 
@@ -58,6 +58,7 @@ sudo apt install ./padscreen_1.3_all.deb
 |---|---|
 | `padscreen` | 开 / 关 |
 | `padscreen --hdmi` | 用过副屏后要接真 HDMI 显示器：先插线再运行（或重启） |
+| `PAD_HZ=144` | **高刷模式**（菜单里右键"平板副屏"也能选）：2400×1600，平板约 120Hz，文字略虚 |
 | `PAD_SIDE=right` | 平板放右边 |
 | `PAD_SCALE=1.5` | 平板缩放（默认跟主屏一样，避免 WPS 等 X11 程序全屏显示不全） |
 | `PADSCREEN_VIRTUAL=1` | 用 GNOME 虚拟屏，不动 HDMI 口（约 30 帧） |
@@ -125,13 +126,23 @@ GNOME ──幽灵 HDMI 屏 90Hz──▶ Mutter ScreenCast（DMA-BUF 零拷贝�
 |---|---|
 | WPS 放映到平板只显示一部分，鼠标移过去才正常：WPS 走 XWayland，只认一个缩放比例，两块屏不一样就会算错 | 平板缩放默认跟主屏一样（v1.3） |
 
+### 想要 144Hz 时的弯路（v1.4）
+
+| 尝试 | 结果 |
+|---|---|
+| 原分辨率 2880×1920@144（834MHz），用 DisplayID 扩展块声明 | 块能解析，但 amdgpu 的 HDMI 上限 600MHz，模式被拒绝 |
+| App 请求 144Hz（各种 API 都试了），平板设置也选了 144 | 鸿蒙 4.0 只给白名单 App 开 144Hz，第三方 App 最高 120Hz |
+| 推 100+ 帧给平板 | 延迟涨到 112ms：海思解码器默认省电频率跟不上 → `KEY_OPERATING_RATE` 让它全速跑，137 帧、10ms |
+| 幽灵屏 120Hz 对齐平板 | 录屏限速抖动，只送出 ~105 帧 |
+| **最终：2400×1600 的幽灵屏开 144Hz** | 送出 ~137 帧，平板 120Hz 每次刷新都有新帧 |
+
 ### 最终采用的方式
 
-- **显示**：幽灵 HDMI 显示器（2880×1920 @ 90Hz），不用 GNOME 虚拟屏
+- **显示**：幽灵 HDMI 显示器（默认 2880×1920 @ 90Hz；高刷模式 2400×1600 @ 144Hz），不用 GNOME 虚拟屏
 - **采集**：Mutter ScreenCast 录这块屏，DMA-BUF 零拷贝
 - **编码**：GPU 转换 + VA-API **H.265** 硬件编码
 - **传输**：USB（`adb reverse`），不走 WiFi
-- **显示端**：平板 App 用 MediaCodec 硬件解码
+- **显示端**：平板 App 用 MediaCodec 硬件解码，解码器全速运行（约 10ms）
 - **触摸**：通过同一条连接传回电脑，走 Mutter RemoteDesktop 注入
 - **稳定性**：看守进程负责崩溃重启、USB 重连、丢弃积压帧
 - **权限**：pkexec + polkit，不需要 sudo

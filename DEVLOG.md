@@ -208,8 +208,44 @@ WPS 在平板上全屏时，按另一块屏的比例算尺寸；鼠标进来后 
 
 ---
 
+## 7. v1.4：高刷模式
+
+目标：平板屏支持 144Hz，能不能让副屏也跑 144。
+
+### ❌ 尝试 7.1：原分辨率 144Hz
+2880×1920@144 的像素时钟要 834MHz：
+- 传统 EDID 的详细时序最多只能写 655MHz → 加了一个 **DisplayID 扩展块**（Type I 时序）来声明
+- 对照实验：在 DisplayID 里放一个 75Hz（434MHz）的模式，GNOME 能看到 → 块被正确解析了
+- 但 144Hz（834MHz）和 120Hz（695MHz）都被 **amdgpu 拒绝**：HDMI 硬件上限 600MHz，EDID 里声明 1000MHz 也没用
+
+**结论**：原分辨率最高约 103Hz。高刷模式改用 **2400×1600@144**（584MHz），平板放大 1.2 倍，文字略虚。
+
+### ❌ 坑 11：平板屏一直 60 / 120Hz
+- App 设了 `preferredDisplayModeId`、`preferredRefreshRate`、`Surface.setFrameRate(144, FIXED_SOURCE, CHANGE_FRAME_RATE_ALWAYS)`，平板设置里也选了 144Hz
+- SurfaceFlinger 仍然 `desired fps=120`：**鸿蒙 4.0 只给白名单 App（主要是游戏）开 144Hz**，第三方 App 最高 120Hz
+
+### ❌ 坑 12：延迟涨到 112ms
+推 100 帧/秒 给平板，解码延迟从 14ms 涨到 112ms。
+- 先以为是显示队列排队 → 改成 `releaseOutputBuffer(idx, System.nanoTime())`（让系统丢旧帧），**没变化**（改动保留，没坏处）
+- 实际是**解码器吞吐不够**：海思解码器默认按省电频率跑，2400×1600 只能解约 100 帧/秒，多的在解码器里积压
+- **解决**：`KEY_OPERATING_RATE = Short.MAX_VALUE` 让解码器全速跑（带兜底：海思不认的参数会让配置失败，失败就去掉重来）
+→ **137 帧/秒，解码延迟 10ms**。普通模式也受益（13–15ms → 10ms）
+
+### 尝试 7.2：高刷用 120 还是 144？
+- 幽灵屏 120Hz：又碰上录屏限速（刷新率 = 限速，抖动丢帧），只送出 ~105 帧 ❌
+- 幽灵屏 144Hz：能送出 ~137 帧，平板 120Hz 每次刷新都有新帧 ✅
+
+**v1.4**：
+- 高刷模式 `PAD_HZ=144`（菜单右键"高刷模式"）：2400×1600，幽灵屏 144Hz，平板实际约 120Hz
+- 默认模式不变：2880×1920@90
+- 平板解码器全速运行，解码延迟约 10ms
+- 电脑端从 GNOME 读取屏的实际分辨率和刷新率，不再写死
+
+---
+
 ## 已知限制
-- 幽灵屏 EDID 固定为 2880×1920（MatePad Pro 13.2）；其他分辨率的平板需要改 `make_edid.py` 和 `PAD_W/PAD_H`，或用 `PADSCREEN_VIRTUAL=1`（虚拟屏，约 30 帧）
+- 鸿蒙 4.0 上第三方 App 最高 120Hz，所以高刷模式实际约 120 帧
+- 幽灵屏 EDID 固定为 2880×1920 / 2400×1600（MatePad Pro 13.2）；其他分辨率的平板需要改 `make_edid.py` 和 `PAD_W/PAD_H`，或用 `PADSCREEN_VIRTUAL=1`（虚拟屏，约 30 帧）
 - 需要电脑上有空闲的 HDMI 口，显卡驱动支持强制连接（在 amdgpu 上验证过）
 - 需要 VA-API 的 H.265 编码。Fedora 官方 mesa 关掉了 H.265 编码，需要 RPM Fusion 的 `mesa-va-drivers-freeworld`
 - 只在 GNOME（Mutter）上能用，用的是 Mutter 专有的 D-Bus 接口

@@ -33,6 +33,7 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        requestMaxRefreshRate()
         surfaceView = SurfaceView(this)
         status = TextView(this).apply {
             setTextColor(Color.LTGRAY); textSize = 22f; gravity = Gravity.CENTER
@@ -90,6 +91,21 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
     companion object {
         const val TOUCH_DOWN = 0; const val TOUCH_MOVE = 1; const val TOUCH_UP = 2
         const val PEN_MOVE = 3; const val PEN_DOWN = 4; const val PEN_UP = 5
+    }
+
+    /** 请求屏幕最高刷新率（MatePad Pro 13.2 是 144Hz）；鸿蒙默认按自己的策略给 60/120 */
+    private fun requestMaxRefreshRate() {
+        @Suppress("DEPRECATION")
+        val display = if (Build.VERSION.SDK_INT >= 30) display else windowManager.defaultDisplay
+        val cur = display?.mode ?: return
+        val best = display.supportedModes
+            .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply {
+            preferredDisplayModeId = best.modeId
+            @Suppress("DEPRECATION")
+            preferredRefreshRate = best.refreshRate
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -168,7 +184,24 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                 .getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC)
                 .isFeatureSupported(android.media.MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency))
             fmt.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
-        codec.configure(fmt, holder.surface, null, 0)
+        if (Build.VERSION.SDK_INT >= 31)
+            holder.surface.setFrameRate(144f, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                                        android.view.Surface.CHANGE_FRAME_RATE_ALWAYS)
+        else if (Build.VERSION.SDK_INT >= 30)
+            holder.surface.setFrameRate(144f, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
+        // 让解码器按最高性能跑（默认按省电频率，2400x1600 只能解 ~100 帧/秒，高刷模式会积压）。
+        // 海思解码器对不认识的参数会直接配置失败，所以失败就去掉参数重来。
+        val fast = MediaFormat(fmt).apply {
+            setInteger(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toInt())
+        }
+        try {
+            codec.configure(fast, holder.surface, null, 0)
+            android.util.Log.i("padscreen", "解码器: 最高性能模式")
+        } catch (e: Exception) {
+            android.util.Log.i("padscreen", "解码器不接受 OPERATING_RATE，用默认: $e")
+            codec.reset()
+            codec.configure(fmt, holder.surface, null, 0)
+        }
         codec.start()
         val outThread = Thread {
             val info = MediaCodec.BufferInfo()
@@ -184,7 +217,9 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                             android.util.Log.i("padscreen", "显示 ${frames * 1_000_000 / (now - statStart)} 帧/秒, 解码平均 ${latSum / frames / 1000} ms")
                             frames = 0; latSum = 0; statStart = now
                         }
-                        codec.releaseOutputBuffer(idx, true)
+                        // 带时间戳交给系统：屏幕刷新跟不上时 SurfaceFlinger 直接丢旧帧、显示最新的，
+                        // 不会在显示队列里排队（之前 100 帧/秒 推到 60Hz 屏，延迟涨到 112ms）
+                        codec.releaseOutputBuffer(idx, System.nanoTime())
                         if (first) { first = false; setStatus(null) }
                     }
                 }
