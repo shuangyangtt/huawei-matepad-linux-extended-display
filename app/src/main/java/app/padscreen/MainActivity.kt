@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
@@ -16,6 +17,8 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
 import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.util.concurrent.LinkedBlockingQueue
 import java.io.EOFException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -42,6 +45,51 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
         }
         setContentView(root)
         surfaceView.holder.addCallback(this)
+        surfaceView.setOnTouchListener { _, e -> onTouch(e); true }
+        surfaceView.setOnHoverListener { _, e -> onHover(e); true }
+    }
+
+    // ---- 触摸回传：手指 → 电脑触摸；手写笔 → 电脑鼠标（悬停移动，笔尖=左键）----
+    // 消息 10 字节：type(1) slot(1) x(float) y(float)，坐标是视频像素
+    private val outQueue = LinkedBlockingQueue<ByteArray>()
+    @Volatile private var videoW = 0
+    @Volatile private var videoH = 0
+
+    private fun send(type: Int, slot: Int, x: Float, y: Float) {
+        if (videoW == 0 || currentSocket == null) return
+        val vx = x * videoW / surfaceView.width
+        val vy = y * videoH / surfaceView.height
+        val b = java.nio.ByteBuffer.allocate(10)
+        b.put(type.toByte()); b.put(slot.toByte()); b.putFloat(vx); b.putFloat(vy)
+        outQueue.offer(b.array())
+    }
+
+    private fun onTouch(e: MotionEvent) {
+        val i = e.actionIndex
+        val pen = e.getToolType(i) == MotionEvent.TOOL_TYPE_STYLUS
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN ->
+                send(if (pen) PEN_DOWN else TOUCH_DOWN, e.getPointerId(i), e.getX(i), e.getY(i))
+            MotionEvent.ACTION_MOVE -> for (k in 0 until e.pointerCount) {
+                val p = e.getToolType(k) == MotionEvent.TOOL_TYPE_STYLUS
+                send(if (p) PEN_MOVE else TOUCH_MOVE, e.getPointerId(k), e.getX(k), e.getY(k))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+                send(if (pen) PEN_UP else TOUCH_UP, e.getPointerId(i), e.getX(i), e.getY(i))
+            MotionEvent.ACTION_CANCEL -> for (k in 0 until e.pointerCount)
+                send(if (e.getToolType(k) == MotionEvent.TOOL_TYPE_STYLUS) PEN_UP else TOUCH_UP,
+                     e.getPointerId(k), e.getX(k), e.getY(k))
+        }
+    }
+
+    private fun onHover(e: MotionEvent) {
+        if (e.actionMasked == MotionEvent.ACTION_HOVER_MOVE || e.actionMasked == MotionEvent.ACTION_HOVER_ENTER)
+            send(PEN_MOVE, 0, e.x, e.y)
+    }
+
+    companion object {
+        const val TOUCH_DOWN = 0; const val TOUCH_MOVE = 1; const val TOUCH_UP = 2
+        const val PEN_MOVE = 3; const val PEN_DOWN = 4; const val PEN_UP = 5
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -94,7 +142,14 @@ class MainActivity : Activity(), SurfaceHolder.Callback {
                     sock.connect(InetSocketAddress("127.0.0.1", 27183), 1000)
                     val input = DataInputStream(sock.getInputStream().buffered(1 shl 20))
                     val w = input.readInt(); val h = input.readInt()
-                    decode(holder, input, w, h)
+                    videoW = w; videoH = h
+                    outQueue.clear()
+                    val out = DataOutputStream(sock.getOutputStream())
+                    val sender = Thread {
+                        try { while (true) { out.write(outQueue.take()); if (outQueue.isEmpty()) out.flush() } }
+                        catch (_: Exception) {}
+                    }.also { it.start() }
+                    try { decode(holder, input, w, h) } finally { sender.interrupt() }
                 }
             } catch (e: Exception) {
                 if (!running) break
