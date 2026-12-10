@@ -3,6 +3,8 @@
 把 USB 连接的安卓平板变成 Linux 笔记本的**真·扩展屏**（不是镜像），平板上可以直接用手指和手写笔操作。
 相当于华为"多屏协同 → 扩展屏"的 Linux 版（华为官方只支持 Windows）。
 
+**支持华为鸿蒙 OS 4.0**：在华为 MatePad Pro 13.2（HarmonyOS 4.0.0.160）上开发和实测。
+
 - 约 60 帧/秒，H.265 硬件编解码，走 USB，不需要 WiFi
 - 手指 = 触摸（多指、滑动、缩放），手写笔 = 鼠标（悬停移动光标，笔尖 = 左键）
 - 一键开关；USB 拔插、程序出错都会自动恢复
@@ -17,7 +19,7 @@
 | 桌面 | GNOME（Wayland），用到了 Mutter 专有的 D-Bus 接口 |
 | 显卡 | 支持 VA-API **H.265 编码**（在 AMD Radeon 880M 上验证过）。Fedora 需要 RPM Fusion 的 `mesa-va-drivers-freeworld` |
 | 接口 | 一个**空闲的 HDMI 口**（用来做"幽灵显示器"，不需要真的插线） |
-| 平板 | 安卓 8+，打开 USB 调试。在华为 MatePad Pro 13.2（2880×1920）上验证过 |
+| 平板 | **鸿蒙 OS 4.0** 或安卓 8+，打开 USB 调试。在华为 MatePad Pro 13.2（2880×1920，HarmonyOS 4.0）上验证过。纯血鸿蒙（HarmonyOS NEXT / 5.x）不能装安卓 APK，暂不支持 |
 
 其他分辨率的平板：改 `host/make_edid.py` 和 `PAD_W` / `PAD_H`；或者用 `PADSCREEN_VIRTUAL=1`（不需要 HDMI 口，但只有约 30 帧）。
 
@@ -38,6 +40,7 @@ sudo apt install ./padscreen_1.2_all.deb
 ## 使用
 
 1. 平板用 USB 连电脑，打开 USB 调试，允许这台电脑
+   （鸿蒙 4.0：设置 → 关于平板 → 连点"软件版本"7 次打开开发者选项 → 系统和更新 → 开发人员选项 → USB 调试）
 2. 应用菜单点 **平板副屏**（或终端运行 `padscreen`）：开启；再点一次：关闭
 3. 平板屏默认在笔记本屏**左边**；`PAD_SIDE=right padscreen` 放右边
 

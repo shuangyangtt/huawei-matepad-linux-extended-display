@@ -187,6 +187,8 @@ GNOME 认出屏但没排进桌面 → 用 `DisplayConfig.ApplyMonitorsConfig`（
 
 RPM 不能装在 Debian 上，所以两种格式都出。
 
+README 注明支持**鸿蒙 OS 4.0**（开发用的平板就是 HarmonyOS 4.0.0.160）；纯血鸿蒙 NEXT / 5.x 不能装 APK，暂不支持。
+
 ---
 
 ## 已知限制
